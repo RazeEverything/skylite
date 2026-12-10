@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Lite controller</title>
+<meta name="claude:search" content="A phone remote for a Bluetooth star and nebula projector, used from Chrome with Web Bluetooth. You connect to the light, then switch it on or off, pick a built-in effect, set the nebula colour, laser, rotation, brightness and breathing, and watch a log of the packets sent. Dark night-sky look, like a small hardware remote.">
+<style>
+/* VOICE: a small, calm hardware remote used in a dark bedroom.
+   IDEA: the projector's own ceiling: nebula wash plus green laser stars.
+   PICTURE: a live sky dome that previews colour, laser and motion.
+   COLOUR and TYPE: deep indigo night, nebula colour as the live accent, laser green for stars; Outfit.
+   LAYOUT: one column on phones: sky, power, effects, light settings, connection, log. */
+:root{color-scheme:dark;--bg:#0b0d1f;--panel:#14173a;--line:#262a5c;--ink:#eef0ff;--mute:#9aa0d0;--laser:#4dff88;--neb:#3b4fd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:32px;line-height:1.05;margin:8px 0 4px;font-weight:600}
+h2{font-size:18px;margin:0 0 12px;font-weight:600}
+.sub{color:var(--mute);margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#1d2150;cursor:pointer}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--laser);outline-offset:2px}
+.btn.on{background:var(--neb);border-color:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.sky{position:relative;height:230px;border-radius:22px;overflow:hidden;background:#050617;border:1px solid var(--line)}
+.sky svg{position:absolute;inset:0;width:100%;height:100%}
+.status{position:absolute;left:14px;bottom:12px;display:flex;gap:8px;align-items:center;font-size:14px;background:#050617cc;padding:6px 10px;border-radius:999px}
+.dot{width:10px;height:10px;border-radius:50%;background:#e8452c}
+.dot.ok{background:var(--laser)}
+.spin{transform-origin:50% 50%;animation:rot 60s linear infinite}
+.spin.still{animation-play-state:paused}
+@keyframes rot{to{transform:rotate(360deg)}}
+.breathe{animation:br 4s ease-in-out infinite}
+@keyframes br{50%{opacity:.35}}
+</style>
+<h1>Sky Lite remote</h1>
+<p class="sub">BlissLights Sky Lite 2.0 over Bluetooth, rebuilt from the old app's protocol and tested on the light.</p>
+<div class="sky" aria-label="Preview of the projected sky">
+  <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <radialGradient id="neb" cx="50%" cy="55%" r="60%">
+        <stop offset="0" id="nebA" stop-color="#3b4fd8" stop-opacity=".95"/>
+        <stop offset=".55" id="nebB" stop-color="#3b4fd8" stop-opacity=".35"/>
+        <stop offset="1" stop-color="#050617" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <g id="nebula"><ellipse cx="200" cy="130" rx="260" ry="150" fill="url(#neb)"/></g>
+    <g id="stars" class="spin"></g>
+  </svg>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Not connected</span></div>
+</div>
+
+<style>
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row .btn{flex:1 1 120px}
+.fx{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.fx .btn{padding:6px 10px;line-height:1.2}
+</style>
+<section class="card">
+  <h2>Power</h2>
+  <div class="row">
+    <button class="btn needs" id="pwrOn">On</button>
+    <button class="btn needs" id="pwrOff">Off</button>
+  </div>
+</section>
+<section class="card">
+  <h2>Built-in effects</h2>
+  <div class="fx" id="fx"></div>
+  <p class="sub" style="margin:10px 0 0;font-size:14px">Tested on your light. Effect 10 and above are empty custom slots and go dark.</p>
+</section>
+
+<style>
+.ctl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px 14px;align-items:center}
+.ctl label{color:var(--mute)}
+input[type=color]{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;background:none;padding:4px}
+input[type=range]{width:100%;accent-color:var(--neb);height:44px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:none;cursor:pointer}
+.seg button.on{background:var(--neb)}
+.tog{justify-self:start}
+</style>
+<section class="card">
+  <h2>Light settings</h2>
+  <div class="ctl">
+    <label>Nebula colours</label><div class="seg" id="rgb"><button data-c="r" class="on">Red</button><button data-c="g" class="on">Green</button><button data-c="b" class="on">Blue</button></div>
+    <label>Stars (laser)</label><button class="btn tog on" id="laser" aria-pressed="true">On</button>
+    <label>Rotation</label><button class="btn tog on" id="motor" aria-pressed="true">On</button>
+    <label>Brightness</label><div class="seg" id="bright"><button data-v="1">Low</button><button data-v="2">Mid</button><button data-v="3" class="on">High</button></div>
+    <label>Breathing</label><button class="btn tog on" id="breathe" aria-pressed="true">On</button>
+  </div>
+  <p class="sub" style="margin:12px 0 0;font-size:14px">Changes send automatically and switch the light on if it was off. Turn any mix of red, green and blue on or off, as the old app did.</p>
+</section>
+
+<style>
+.f{display:grid;gap:6px;margin-bottom:12px}
+.f input{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#0e1130;padding:0 12px;font-size:16px}
+.f small{color:var(--mute);font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.warn{color:#ffb4a6;font-size:14px}
+</style>
+<section class="card">
+  <h2>Connection</h2>
+  <div class="two">
+    <div class="f"><label for="mname">Mesh name</label><input id="mname" value="telink_mesh0" autocomplete="off"></div>
+    <div class="f"><label for="mpass">Mesh password</label><input id="mpass" value="123" autocomplete="off"></div>
+  </div>
+  <div class="f"><label for="mac">Light's MAC address</label><input id="mac" placeholder="A4:C1:38:12:34:56" autocomplete="off" spellcheck="false">
+    <small>Chrome can't read it, so enter it once (nRF Connect shows it under the light's name). It's remembered on this phone.</small></div>
+  <div class="f"><label for="addr">Mesh address</label><input id="addr" value="FFFF" autocomplete="off">
+    <small>FFFF talks to every light on the mesh. Leave it unless you have more than one.</small></div>
+  <div class="row">
+    <button class="btn on" id="connect">Connect</button>
+    <button class="btn" id="disconnect" disabled>Disconnect</button>
+  </div>
+  <p class="warn" id="err" hidden></p>
+</section>
+
+<style>
+details{margin-top:14px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+pre{background:#070820;border:1px solid var(--line);border-radius:12px;padding:12px;max-height:260px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+</style>
+<details class="card">
+  <summary>Advanced: raw command and log</summary>
+  <div class="f" style="margin-top:8px"><label for="raw">Send raw parameters (hex, opcode F0)</label><input id="raw" placeholder="41 01 01" spellcheck="false"></div>
+  <div class="row"><button class="btn needs" id="sendRaw">Send</button><button class="btn" id="copyLog">Copy log</button></div>
+  <pre id="log"></pre>
+</details>
+
+</div>
+<script>
+{
+const SVC='00010203-0405-0607-0809-0a0b0c0d1910';
+const CH={notify:'00010203-0405-0607-0809-0a0b0c0d1911',cmd:'00010203-0405-0607-0809-0a0b0c0d1912',pair:'00010203-0405-0607-0809-0a0b0c0d1914'};
+const OPCODE=0xF0, VENDOR=[0x11,0x02];
+const $=id=>document.getElementById(id);
+const hex=a=>Array.from(a,b=>b.toString(16).padStart(2,'0')).join(' ');
+const st={dev:null,cmd:null,key:null,mac:null,laser:255,motor:255,bright:3,breathe:1,r:255,g:255,b:255,on:true};
+const FX=['Rainbow','Rainbow fade','Stars only','Nebula only','Blue + green','Red + blue','Green + red','Green + red, still','Green nebula'];
+const hx=v=>v.toString(16).padStart(2,'0');
+const colour=()=>'#'+hx(st.r)+hx(st.g)+hx(st.b==0&&st.r==0&&st.g==0?0:st.b);
+
+/* ---------- sky preview ---------- */
+const stars=$('stars');let s='';
+for(let i=0;i<140;i++){const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random())*260;
+  s+=`<circle cx="${(200+Math.cos(a)*r).toFixed(1)}" cy="${(115+Math.sin(a)*r).toFixed(1)}" r="${(Math.random()*1.4+.5).toFixed(2)}" fill="#4dff88" opacity="${(Math.random()*.6+.4).toFixed(2)}"/>`;}
+stars.innerHTML=s;
+function paintSky(){const c=(st.r||st.g||st.b)?colour():'#050617';$('nebA').setAttribute('stop-color',c);$('nebB').setAttribute('stop-color',c);
+  stars.style.display=st.laser?'':'none';stars.classList.toggle('still',!st.motor);
+  $('nebula').classList.toggle('breathe',!!st.breathe);$('nebula').style.opacity=[0,.45,.7,1][st.bright];
+  document.documentElement.style.setProperty('--neb',(st.r||st.g||st.b)?c:'#3b4fd8');}
+
+/* ---------- log ---------- */
+function log(m){const p=$('log');p.textContent=(new Date().toLocaleTimeString()+'  '+m+'\n'+p.textContent).slice(0,20000);}
+function showErr(m){const e=$('err');e.hidden=!m;e.textContent=m||'';if(m)log('ERROR '+m);}
+
+/* ---------- Telink crypto ---------- */
+const keyCache=new Map();
+async function aes(key,data){let k=keyCache.get(hex(key));
+  if(!k){k=await crypto.subtle.importKey('raw',key,{name:'AES-CBC'},false,['encrypt']);keyCache.set(hex(key),k);}
+  return new Uint8Array(await crypto.subtle.encrypt({name:'AES-CBC',iv:new Uint8Array(16)},k,data)).slice(0,16);}
+const rev=a=>Uint8Array.from(a).reverse();
+const tenc=async(key,data)=>rev(await aes(rev(key),rev(data)));   // Telink AES: reverse in, ECB, reverse out
+const pad16=str=>{const o=new Uint8Array(16);o.set(new TextEncoder().encode(str).slice(0,16));return o;};
+const xor=(a,b)=>a.map((v,i)=>v^(b[i]||0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+
+function parseMac(v){const h=v.replace(/[^0-9a-f]/gi,'');if(h.length!==12)return null;
+  return Uint8Array.from(h.match(/../g),x=>parseInt(x,16));}
+
+async function login(pairCh,name,pass){
+  const np=xor(pad16(name),pad16(pass)),sr=rnd(8);
+  const k=new Uint8Array(16);k.set(sr);
+  const enc=await tenc(k,np);
+  const pkt=new Uint8Array(17);pkt[0]=0x0c;pkt.set(sr,1);pkt.set(enc.slice(0,8),9);
+  await pairCh.writeValueWithResponse(pkt);log('pair → '+hex(pkt));
+  const resp=new Uint8Array((await pairCh.readValue()).buffer);log('pair ← '+hex(resp));
+  if(resp[0]!==0x0d)throw new Error('The light refused the mesh name or password. Hold the light\'s top button to reset it, then use telink_mesh0 / 123.');
+  const both=new Uint8Array(16);both.set(sr);both.set(resp.slice(1,9),8);
+  return tenc(np,both);
+}
+
+async function send(params){
+  if(!st.cmd){showErr('Connect to the light first.');return;}
+  const dst=parseInt($('addr').value,16)||0xFFFF;
+  const sn=rnd(3),macR=rev(st.mac);
+  const nonce=new Uint8Array(8);nonce.set(macR.slice(0,4));nonce[4]=1;nonce.set(sn,5);
+  const pl=new Uint8Array(15);pl[0]=dst&255;pl[1]=dst>>8&255;pl[2]=OPCODE|0xC0;pl[3]=VENDOR[0];pl[4]=VENDOR[1];
+  pl.set(params.slice(0,10),5);
+  const b=new Uint8Array(16);b.set(nonce);b[8]=15;
+  let chk=await tenc(st.key,b);chk=await tenc(st.key,xor(chk,pl));
+  const cb=new Uint8Array(16);cb.set(nonce,1);
+  const ks=await tenc(st.key,cb),enc=xor(pl,ks);
+  const pkt=new Uint8Array(20);pkt.set(sn);pkt[3]=chk[0];pkt[4]=chk[1];pkt.set(enc,5);
+  try{await (st.cmd.writeValueWithoutResponse?st.cmd.writeValueWithoutResponse(pkt):st.cmd.writeValue(pkt));
+    log('cmd ['+hex(params)+'] → '+hex(pkt));showErr('');}
+  catch(e){showErr('Send failed: '+e.message);}
+}
+
+/* ---------- commands decoded from the app ---------- */
+const power=on=>{st.on=on;return send([0x41,on?1:0,0x01]);};
+const effect=n=>{st.on=true;return send([0x41,n,0x00]);};
+let t=null;
+function sendLight(){clearTimeout(t);t=setTimeout(async()=>{
+  if(!st.on){await power(true);await new Promise(r=>setTimeout(r,800));}
+  document.querySelectorAll('[data-fx]').forEach(x=>x.classList.remove('on'));
+  send([0x47,st.r,st.g,st.b,st.laser,st.motor,st.bright,st.breathe]);},150);}
+
+/* ---------- connection ---------- */
+function setConnected(ok,label){$('dot').classList.toggle('ok',ok);$('statusText').textContent=label;
+  $('connect').disabled=ok;$('disconnect').disabled=!ok;}
+async function connect(){
+  showErr('');
+  if(!navigator.bluetooth){showErr('This browser has no Web Bluetooth. Open this page in Chrome on Android, from an https:// address (not inside the Claude app preview).');return;}
+  const mac=parseMac($('mac').value);if(!mac){showErr('Enter the light\'s MAC address first (12 hex digits).');$('mac').focus();return;}
+  try{
+    setConnected(false,'Choose the light…');
+    const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
+    st.dev=dev;dev.addEventListener('gattserverdisconnected',()=>{st.cmd=null;setConnected(false,'Disconnected');log('disconnected');});
+    if(false&&dev.name&&$('mname').value==='telink_mesh0'&&dev.name!=='telink_mesh0')log('Light advertises as "'+dev.name+'" (mesh names are often the advertised name)');
+    setConnected(false,'Connecting…');
+    let svc,pairCh;
+    for(let i=1;;i++){try{const gatt=await dev.gatt.connect();await new Promise(r=>setTimeout(r,500));
+      svc=await gatt.getPrimaryService(SVC);pairCh=await svc.getCharacteristic(CH.pair);break;}
+      catch(e){log('connect try '+i+': '+e.message);if(i>=5)throw e;await new Promise(r=>setTimeout(r,1500));}}
+    st.key=await login(pairCh,$('mname').value,$('mpass').value);st.mac=mac;
+    st.cmd=await svc.getCharacteristic(CH.cmd);
+    try{const n=await svc.getCharacteristic(CH.notify);await n.writeValue(new Uint8Array([1]));}catch(e){}
+    try{localStorage.setItem('skylite',JSON.stringify({mac:$('mac').value,name:$('mname').value,pass:$('mpass').value,addr:$('addr').value}));}catch(e){}
+    setConnected(true,'Connected to '+(dev.name||'light'));log('logged in, session key ready');
+  }catch(e){setConnected(false,'Not connected');
+    showErr(e.name==='SecurityError'?'Bluetooth is blocked in this frame. Open the page directly in Chrome from an https:// address.':e.message);
+    try{st.dev&&st.dev.gatt.disconnect();}catch(_){}}
+}
+
+/* ---------- wire up ---------- */
+try{const v=JSON.parse(localStorage.getItem('skylite')||'null');if(v){$('mac').value=v.mac||'';$('mname').value=v.name||'telink_mesh0';$('mpass').value=v.pass||'123';$('addr').value=v.addr||'FFFF';}}catch(e){}
+$('fx').innerHTML=FX.map((n,i)=>`<button class="btn needs" data-fx="${i+1}">${n}</button>`).join('');
+$('fx').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;
+  document.querySelectorAll('[data-fx]').forEach(x=>x.classList.toggle('on',x===b));effect(+b.dataset.fx);});
+$('pwrOn').onclick=()=>power(true);$('pwrOff').onclick=()=>power(false);
+$('connect').onclick=connect;$('disconnect').onclick=()=>{try{st.dev.gatt.disconnect();}catch(e){}};
+$('rgb').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;st[k]=st[k]?0:255;b.classList.toggle('on',!!st[k]);paintSky();sendLight();});
+for(const k of ['laser','motor','breathe'])$(k).onclick=()=>{
+  st[k]=st[k]?0:(k==='breathe'?1:255);const on=!!st[k];$(k).classList.toggle('on',on);$(k).textContent=on?'On':'Off';$(k).setAttribute('aria-pressed',on);paintSky();sendLight();};
+$('bright').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;st.bright=+b.dataset.v;
+  $('bright').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));paintSky();sendLight();});
+$('sendRaw').onclick=()=>{const h=$('raw').value.replace(/[^0-9a-f]/gi,'');if(!h||h.length%2){showErr('Enter whole hex bytes, like 41 01 01.');return;}
+  send(Array.from(h.match(/../g),x=>parseInt(x,16)));};
+$('copyLog').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('log').textContent).catch(()=>{});};
+paintSky();
+if(!navigator.bluetooth)log('Web Bluetooth not available here: open in Chrome on Android over https.');
+}
+</script>
+</body>
+</html>
