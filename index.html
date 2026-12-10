@@ -123,6 +123,7 @@ input[type=range]{width:100%;accent-color:var(--neb);height:44px}
     <button class="btn on" id="connect">Connect</button>
     <button class="btn" id="disconnect" disabled>Disconnect</button>
   </div>
+  <button class="btn" id="pick" style="margin-top:10px;width:100%">Choose a different light</button>
   <p class="warn" id="err" hidden></p>
 </section>
 
@@ -220,14 +221,34 @@ function sendLight(){clearTimeout(t);t=setTimeout(async()=>{
 /* ---------- connection ---------- */
 function setConnected(ok,label){$('dot').classList.toggle('ok',ok);$('statusText').textContent=label;
   $('connect').disabled=ok;$('disconnect').disabled=!ok;}
-async function connect(){
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function remembered(){
+  if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return null;
+  try{const list=await navigator.bluetooth.getDevices();let id=null;try{id=localStorage.getItem('skyliteDev');}catch(e){}
+    return list.find(d=>d.id===id)||list[0]||null;}catch(e){return null;}
+}
+async function wake(dev){ // a remembered device often needs to be heard advertising before it will connect
+  if(!dev.watchAdvertisements)return;
+  try{const ac=new AbortController();
+    await new Promise(async res=>{const tm=setTimeout(res,6000);
+      dev.addEventListener('advertisementreceived',()=>{clearTimeout(tm);res();},{once:true});
+      try{await dev.watchAdvertisements({signal:ac.signal});}catch(e){clearTimeout(tm);res();}});
+    ac.abort();}catch(e){}
+}
+async function connect(pick,auto){
   showErr('');
   if(!navigator.bluetooth){showErr('This browser has no Web Bluetooth. Open this page in Chrome on Android, from an https:// address (not inside the Claude app preview).');return;}
   const mac=parseMac($('mac').value);if(!mac){showErr('Enter the light\'s MAC address first (12 hex digits).');$('mac').focus();return;}
   try{
-    setConnected(false,'Choose the light…');
-    const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
-    st.dev=dev;dev.addEventListener('gattserverdisconnected',()=>{st.cmd=null;setConnected(false,'Disconnected');log('disconnected');});
+    let dev=pick?null:await remembered();
+    if(dev){setConnected(false,'Looking for the light…');log('using remembered light, no picker');await wake(dev);}
+    else{if(auto){setConnected(false,'Not connected');return;}
+      setConnected(false,'Choose the light…');
+      dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
+      if(!navigator.bluetooth.getDevices)log('This Chrome can\'t remember the light between visits. Turn on chrome://flags/#enable-web-bluetooth-new-permissions-backend to skip the picker.');}
+    try{localStorage.setItem('skyliteDev',dev.id);}catch(e){}
+    if(st.dev!==dev)dev.addEventListener('gattserverdisconnected',()=>{st.cmd=null;setConnected(false,'Disconnected');log('disconnected');});
+    st.dev=dev;
     if(false&&dev.name&&$('mname').value==='telink_mesh0'&&dev.name!=='telink_mesh0')log('Light advertises as "'+dev.name+'" (mesh names are often the advertised name)');
     setConnected(false,'Connecting…');
     let svc,pairCh;
@@ -240,6 +261,7 @@ async function connect(){
     try{localStorage.setItem('skylite',JSON.stringify({mac:$('mac').value,name:$('mname').value,pass:$('mpass').value,addr:$('addr').value}));}catch(e){}
     setConnected(true,'Connected to '+(dev.name||'light'));log('logged in, session key ready');
   }catch(e){setConnected(false,'Not connected');
+    if(auto){log('auto-connect failed: '+e.message+' (tap Connect)');try{st.dev&&st.dev.gatt.disconnect();}catch(_){}return;}
     showErr(e.name==='SecurityError'?'Bluetooth is blocked in this frame. Open the page directly in Chrome from an https:// address.':e.message);
     try{st.dev&&st.dev.gatt.disconnect();}catch(_){}}
 }
@@ -250,7 +272,7 @@ $('fx').innerHTML=FX.map((n,i)=>`<button class="btn needs" data-fx="${i+1}">${n}
 $('fx').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;
   document.querySelectorAll('[data-fx]').forEach(x=>x.classList.toggle('on',x===b));effect(+b.dataset.fx);});
 $('pwrOn').onclick=()=>power(true);$('pwrOff').onclick=()=>power(false);
-$('connect').onclick=connect;$('disconnect').onclick=()=>{try{st.dev.gatt.disconnect();}catch(e){}};
+$('connect').onclick=()=>connect(false);$('pick').onclick=()=>connect(true);$('disconnect').onclick=()=>{try{st.dev.gatt.disconnect();}catch(e){}};
 $('rgb').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;st[k]=st[k]?0:255;b.classList.toggle('on',!!st[k]);paintSky();sendLight();});
 for(const k of ['laser','motor','breathe'])$(k).onclick=()=>{
   st[k]=st[k]?0:(k==='breathe'?1:255);const on=!!st[k];$(k).classList.toggle('on',on);$(k).textContent=on?'On':'Off';$(k).setAttribute('aria-pressed',on);paintSky();sendLight();};
@@ -260,6 +282,7 @@ $('sendRaw').onclick=()=>{const h=$('raw').value.replace(/[^0-9a-f]/gi,'');if(!h
   send(Array.from(h.match(/../g),x=>parseInt(x,16)));};
 $('copyLog').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('log').textContent).catch(()=>{});};
 paintSky();
+if(navigator.bluetooth&&parseMac($('mac').value))connect(false,true);
 if(!navigator.bluetooth)log('Web Bluetooth not available here: open in Chrome on Android over https.');
 }
 </script>
