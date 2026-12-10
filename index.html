@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sky Lite controller</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b0d1f">
 <meta name="claude:search" content="A phone remote for a Bluetooth star and nebula projector, used from Chrome with Web Bluetooth. You connect to the light, then switch it on or off, pick a built-in effect, set the nebula colour, laser, rotation, brightness and breathing, and watch a log of the packets sent. Dark night-sky look, like a small hardware remote.">
 <style>
 /* VOICE: a small, calm hardware remote used in a dark bedroom.
@@ -142,7 +146,7 @@ pre{background:#070820;border:1px solid var(--line);border-radius:12px;padding:1
 </div>
 <script>
 {
-const VERSION='1.2';const BUILT='Dec 10, 2026';
+const VERSION='1.4';const BUILT='Dec 10, 2026';
 const SVC='00010203-0405-0607-0809-0a0b0c0d1910';
 const CH={notify:'00010203-0405-0607-0809-0a0b0c0d1911',cmd:'00010203-0405-0607-0809-0a0b0c0d1912',pair:'00010203-0405-0607-0809-0a0b0c0d1914'};
 const OPCODE=0xF0, VENDOR=[0x11,0x02];
@@ -224,8 +228,8 @@ function setConnected(ok,label){$('dot').classList.toggle('ok',ok);$('statusText
   $('connect').disabled=ok;$('disconnect').disabled=!ok;}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function remembered(){
-  if(!navigator.bluetooth||!navigator.bluetooth.getDevices)return null;
-  try{const list=await navigator.bluetooth.getDevices();let id=null;try{id=localStorage.getItem('skyliteDev');}catch(e){}
+  if(!navigator.bluetooth||!navigator.bluetooth.getDevices){log('Chrome is not remembering Bluetooth devices (getDevices off). Turn on chrome://flags/#enable-web-bluetooth-new-permissions-backend, relaunch, pick once.');return null;}
+  try{const list=await navigator.bluetooth.getDevices();log('Remembered lights: '+list.length+(list.length?'':' (pick the light once with Connect)')+'; advert watching '+(list[0]&&list[0].watchAdvertisements?'on':'off'));let id=null;try{id=localStorage.getItem('skyliteDev');}catch(e){}
     return list.find(d=>d.id===id)||list[0]||null;}catch(e){return null;}
 }
 async function wake(dev){ // a remembered device often needs to be heard advertising before it will connect
@@ -245,7 +249,7 @@ async function connect(pick,auto){
     if(dev){setConnected(false,'Looking for the light…');log('using remembered light, no picker');await wake(dev);}
     else{if(auto){setConnected(false,'Not connected');return;}
       setConnected(false,'Choose the light…');
-      dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
+      dev=await navigator.bluetooth.requestDevice(pick?{acceptAllDevices:true,optionalServices:[SVC]}:{filters:[{namePrefix:'telink'}],optionalServices:[SVC]});
       if(!navigator.bluetooth.getDevices)log('This Chrome can\'t remember the light between visits. Turn on chrome://flags/#enable-web-bluetooth-new-permissions-backend to skip the picker.');}
     try{localStorage.setItem('skyliteDev',dev.id);}catch(e){}
     if(st.dev!==dev)dev.addEventListener('gattserverdisconnected',()=>{st.cmd=null;setConnected(false,'Disconnected');log('disconnected');});
