@@ -44,7 +44,7 @@ h2{font-size:18px;margin:0 0 12px;font-weight:600}
 .breathe{animation:br 4s ease-in-out infinite}
 @keyframes br{50%{opacity:.35}}
 </style>
-<h1>Sky Lite remote</h1>
+<h1>Sky Lite remote <span id="ver" style="font-size:14px;font-weight:400;color:var(--mute);vertical-align:middle;border:1px solid var(--line);border-radius:999px;padding:2px 10px;white-space:nowrap"></span></h1>
 <p class="sub">BlissLights Sky Lite 2.0 over Bluetooth, rebuilt from the old app's protocol and tested on the light.</p>
 <div class="sky" aria-label="Preview of the projected sky">
   <svg viewBox="0 0 400 230" preserveAspectRatio="xMidYMid slice">
@@ -142,6 +142,7 @@ pre{background:#070820;border:1px solid var(--line);border-radius:12px;padding:1
 </div>
 <script>
 {
+const VERSION='1.2';const BUILT='Dec 10, 2026';
 const SVC='00010203-0405-0607-0809-0a0b0c0d1910';
 const CH={notify:'00010203-0405-0607-0809-0a0b0c0d1911',cmd:'00010203-0405-0607-0809-0a0b0c0d1912',pair:'00010203-0405-0607-0809-0a0b0c0d1914'};
 const OPCODE=0xF0, VENDOR=[0x11,0x02];
@@ -281,6 +282,7 @@ $('bright').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if
 $('sendRaw').onclick=()=>{const h=$('raw').value.replace(/[^0-9a-f]/gi,'');if(!h||h.length%2){showErr('Enter whole hex bytes, like 41 01 01.');return;}
   send(Array.from(h.match(/../g),x=>parseInt(x,16)));};
 $('copyLog').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('log').textContent).catch(()=>{});};
+$('ver').textContent='v'+VERSION;$('ver').title='Built '+BUILT;log('Sky Lite remote v'+VERSION+' ('+BUILT+')');
 paintSky();
 if(navigator.bluetooth&&parseMac($('mac').value))connect(false,true);
 if(!navigator.bluetooth)log('Web Bluetooth not available here: open in Chrome on Android over https.');
