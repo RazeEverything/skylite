@@ -26,7 +26,7 @@ h2{font-size:18px;margin:0 0 12px;font-weight:600}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
 .btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#1d2150;cursor:pointer}
 .btn:focus-visible,input:focus-visible{outline:2px solid var(--laser);outline-offset:2px}
-.btn.on{background:var(--neb);border-color:transparent}
+.btn.on{background:var(--neb);color:var(--neb-ink,#fff);border-color:transparent;font-weight:600}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -91,7 +91,7 @@ input[type=color]{width:100%;height:48px;border:1px solid var(--line);border-rad
 input[type=range]{width:100%;accent-color:var(--neb);height:44px}
 .seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{flex:1;min-height:44px;border:0;background:none;cursor:pointer}
-.seg button.on{background:var(--neb)}
+.seg button.on{background:var(--neb);color:var(--neb-ink,#fff);font-weight:600}
 .tog{justify-self:start}
 </style>
 <section class="card">
@@ -146,7 +146,7 @@ pre{background:#070820;border:1px solid var(--line);border-radius:12px;padding:1
 </div>
 <script>
 {
-const VERSION='1.4';const BUILT='Dec 10, 2026';
+const VERSION='1.5';const BUILT='Dec 11, 2026';
 const SVC='00010203-0405-0607-0809-0a0b0c0d1910';
 const CH={notify:'00010203-0405-0607-0809-0a0b0c0d1911',cmd:'00010203-0405-0607-0809-0a0b0c0d1912',pair:'00010203-0405-0607-0809-0a0b0c0d1914'};
 const OPCODE=0xF0, VENDOR=[0x11,0x02];
@@ -165,7 +165,9 @@ stars.innerHTML=s;
 function paintSky(){const c=(st.r||st.g||st.b)?colour():'#050617';$('nebA').setAttribute('stop-color',c);$('nebB').setAttribute('stop-color',c);
   stars.style.display=st.laser?'':'none';stars.classList.toggle('still',!st.motor);
   $('nebula').classList.toggle('breathe',!!st.breathe);$('nebula').style.opacity=[0,.45,.7,1][st.bright];
-  document.documentElement.style.setProperty('--neb',(st.r||st.g||st.b)?c:'#3b4fd8');}
+  const acc=(st.r||st.g||st.b)?c:'#3b4fd8';document.documentElement.style.setProperty('--neb',acc);
+  const n=parseInt(acc.slice(1),16),lum=(0.299*(n>>16&255)+0.587*(n>>8&255)+0.114*(n&255))/255;
+  document.documentElement.style.setProperty('--neb-ink',lum>0.55?'#0b0d1f':'#ffffff');}
 
 /* ---------- log ---------- */
 function log(m){const p=$('log');p.textContent=(new Date().toLocaleTimeString()+'  '+m+'\n'+p.textContent).slice(0,20000);}
